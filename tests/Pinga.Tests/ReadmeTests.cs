@@ -48,7 +48,8 @@ public class ReadmeTests
             {
                 HttpListenerContext ctx;
                 try { ctx = await listener.GetContextAsync(); } catch { return; }
-                requests?.Add($"{ctx.Request.HttpMethod} {ctx.Request.Url!.AbsolutePath} auth={ctx.Request.Headers["Authorization"]}");
+                var sent = await new StreamReader(ctx.Request.InputStream, Encoding.UTF8).ReadToEndAsync();
+                requests?.Add($"{ctx.Request.HttpMethod} {ctx.Request.Url!.AbsolutePath} auth={ctx.Request.Headers["Authorization"]} idem={ctx.Request.Headers["Idempotency-Key"]} body={sent}");
                 var body = Encoding.UTF8.GetBytes("""{"delivery_id":"del_1","status":"queued"}""");
                 ctx.Response.StatusCode = 202;
                 ctx.Response.ContentType = "application/json";
@@ -115,7 +116,12 @@ public class ReadmeTests
         {
             Assert.StartsWith("POST /v1/emails", r);
             Assert.Contains("auth=Bearer pg_test_chavedeexemplo123", r);
+            Assert.Contains("body={", r); // corpo JSON não vazio
         });
+        // Só o 1º bloco passa IdempotencyKey ("pedido-8412"); o 2º (HTML direto) não passa.
+        Assert.Single(requests, r => r.Contains("idem=pedido-8412 "));
+        Assert.Contains(requests, r => r.Contains("resgate_de_brinde"));
+        Assert.Contains(requests, r => r.Contains("Seu recibo"));
     }
 
     [Fact]
