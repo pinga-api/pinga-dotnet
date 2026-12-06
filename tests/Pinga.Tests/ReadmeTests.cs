@@ -16,9 +16,12 @@ public class ReadmeTests
         return File.ReadAllText(Path.Combine(dir ?? throw new FileNotFoundException("README.md"), "README.md"));
     }
 
-    internal static List<string> QuickstartBlocks(string readme)
+    /// <summary>Um bloco do README: <c>FirstLine</c> é a linha (1-based, absoluta em README.md) da primeira linha de código.</summary>
+    internal sealed record Block(int FirstLine, string Code);
+
+    internal static List<Block> QuickstartBlocks(string readme)
     {
-        var blocks = new List<string>();
+        var blocks = new List<Block>();
         var lines = readme.Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
@@ -26,13 +29,14 @@ public class ReadmeTests
             var j = i + 1;
             while (j < lines.Length && !lines[j].StartsWith("```csharp")) j++;
             var sb = new StringBuilder();
+            var first = j + 2; // j é o índice (0-based) da cerca; o código começa na linha seguinte (1-based = j+2)
             for (j++; j < lines.Length && !lines[j].StartsWith("```"); j++) sb.AppendLine(lines[j]);
-            blocks.Add(sb.ToString());
+            blocks.Add(new Block(first, sb.ToString()));
         }
         return blocks;
     }
 
-    private static async Task<string> RunAsync(IReadOnlyList<string> blocks, string? apiKey)
+    private static async Task<string> RunAsync(IReadOnlyList<Block> blocks, string? apiKey, List<string>? requests = null)
     {
         using var listener = new HttpListener();
         var port = Random.Shared.Next(20000, 40000);
@@ -44,6 +48,7 @@ public class ReadmeTests
             {
                 HttpListenerContext ctx;
                 try { ctx = await listener.GetContextAsync(); } catch { return; }
+                requests?.Add($"{ctx.Request.HttpMethod} {ctx.Request.Url!.AbsolutePath} auth={ctx.Request.Headers["Authorization"]}");
                 var body = Encoding.UTF8.GetBytes("""{"delivery_id":"del_1","status":"queued"}""");
                 ctx.Response.StatusCode = 202;
                 ctx.Response.ContentType = "application/json";
@@ -72,12 +77,16 @@ public class ReadmeTests
                 try
                 {
                     state = state is null
-                        ? await CSharpScript.RunAsync(blocks[i], options)
-                        : await state.ContinueWithAsync(blocks[i], options);
+                        ? await CSharpScript.RunAsync(blocks[i].Code, options)
+                        : await state.ContinueWithAsync(blocks[i].Code, options);
                 }
                 catch (Exception e)
                 {
-                    throw new Xunit.Sdk.XunitException($"Bloco {i + 1} do README falhou: {e.Message}\n--- bloco ---\n{blocks[i]}");
+                    // Erro de compilação traz a posição relativa ao bloco; converte para a linha absoluta do README.
+                    var line = blocks[i].FirstLine;
+                    if (e is CompilationErrorException ce && ce.Diagnostics.Length > 0)
+                        line += ce.Diagnostics[0].Location.GetLineSpan().StartLinePosition.Line;
+                    throw new Xunit.Sdk.XunitException($"Bloco {i + 1} do README falhou em README.md:{line}: {e.Message}\n--- bloco ---\n{blocks[i].Code}");
                 }
             }
         }
@@ -98,8 +107,15 @@ public class ReadmeTests
     {
         var blocks = QuickstartBlocks(Readme());
         Assert.True(blocks.Count >= 2, "README sem os blocos do quickstart");
-        var output = await RunAsync(blocks, "pg_test_chavedeexemplo123");
+        var requests = new List<string>();
+        var output = await RunAsync(blocks, "pg_test_chavedeexemplo123", requests);
         Assert.Contains("Entrega del_1", output);
+        Assert.NotEmpty(requests);
+        Assert.All(requests, r =>
+        {
+            Assert.StartsWith("POST /v1/emails", r);
+            Assert.Contains("auth=Bearer pg_test_chavedeexemplo123", r);
+        });
     }
 
     [Fact]
@@ -112,8 +128,19 @@ public class ReadmeTests
     [Fact]
     public async Task Bloco_quebrado_falha_apontando_o_bloco()
     {
-        var blocks = new List<string> { "var x = 1;", "throw new InvalidOperationException(\"quebrado\");" };
+        var blocks = new List<Block> { new(10, "var x = 1;"), new(20, "throw new InvalidOperationException(\"quebrado\");") };
         var e = await Assert.ThrowsAsync<Xunit.Sdk.XunitException>(() => RunAsync(blocks, "pg_test_chavedeexemplo123"));
-        Assert.Contains("Bloco 2 do README falhou", e.Message);
+        Assert.Contains("Bloco 2 do README falhou em README.md:20", e.Message);
+    }
+
+    [Fact]
+    public async Task Erro_de_compilacao_cita_README_md_com_linha_absoluta()
+    {
+        // README sintético: o bloco começa na linha 6 e o erro está na 3a linha do bloco => README.md:8.
+        var readme = "# Titulo\n\ntexto\n<!-- primeiro-envio -->\n```csharp\nvar a = 1;\nvar b = 2;\nvar c = naoExiste;\n```\n";
+        var blocks = QuickstartBlocks(readme);
+        Assert.Equal(6, blocks[0].FirstLine);
+        var e = await Assert.ThrowsAsync<Xunit.Sdk.XunitException>(() => RunAsync(blocks, "pg_test_chavedeexemplo123"));
+        Assert.Contains("Bloco 1 do README falhou em README.md:8:", e.Message);
     }
 }
