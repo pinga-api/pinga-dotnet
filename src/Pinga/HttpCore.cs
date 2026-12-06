@@ -45,8 +45,13 @@ internal sealed partial class HttpCore
         {
             throw new InvalidOperationException("API key ausente: passe ApiKey nas opções do cliente ou defina PINGA_API_KEY.");
         }
+        // Sem espaço, quebra de linha ou caractere de controle: a chave vai num header.
+        if (!ApiKeyFormat().IsMatch(apiKey))
+        {
+            throw new ArgumentException("API key em formato inválido: esperado pg_live_... ou pg_test_..., sem espaços.", nameof(options));
+        }
         _apiKey = apiKey;
-        BaseUrl = (string.IsNullOrEmpty(options.BaseUrl) ? ReadEnv("PINGA_BASE_URL") ?? PingaOptions.DefaultBaseUrl : options.BaseUrl).TrimEnd('/');
+        BaseUrl = ValidateBaseUrl(string.IsNullOrEmpty(options.BaseUrl) ? ReadEnv("PINGA_BASE_URL") ?? PingaOptions.DefaultBaseUrl : options.BaseUrl);
         _maxRetries = Math.Max(0, options.MaxRetries);
         _timeout = options.Timeout;
         _defaultHeaders = new Dictionary<string, string>(options.DefaultHeaders, StringComparer.OrdinalIgnoreCase);
@@ -232,7 +237,7 @@ internal sealed partial class HttpCore
     internal static TimeSpan? ParseRetryAfter(RetryConditionHeaderValue? header, DateTimeOffset now)
     {
         if (header is null) return null;
-        if (header.Delta is { } delta) return delta;
+        if (header.Delta is { } delta) return delta < TimeSpan.Zero ? TimeSpan.Zero : delta;
         if (header.Date is { } date) return date > now ? date - now : TimeSpan.Zero;
         return null;
     }
@@ -319,6 +324,25 @@ internal sealed partial class HttpCore
     }
 
     private static string? ReadEnv(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
+
+    /// <summary>Exige https, exceto em loopback (stack local de desenvolvimento e E2E).</summary>
+    internal static string ValidateBaseUrl(string raw)
+    {
+        if (!Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+            || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new ArgumentException("BaseUrl inválida: esperado uma URL absoluta https://, sem credenciais, query ou fragmento.");
+        }
+        if (uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback)
+        {
+            throw new ArgumentException($"BaseUrl precisa de https (http só em loopback): {uri.Host}");
+        }
+        return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+    }
+
+    // \z, não $: $ aceita uma quebra de linha final.
+    [GeneratedRegex(@"\Apg_(?:live|test)_[A-Za-z0-9_-]{8,}\z")]
+    private static partial Regex ApiKeyFormat();
 
     [GeneratedRegex(@"\{(\w+)\}")]
     private static partial Regex PathParam();

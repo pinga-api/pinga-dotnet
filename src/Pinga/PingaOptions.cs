@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Pinga;
 
 /// <summary>Configuração do cliente. Usada por <see cref="PingaClient"/> e por <c>AddPinga(...)</c>.</summary>
@@ -7,6 +9,8 @@ public sealed class PingaOptions
     public const string DefaultBaseUrl = "https://api.pinga.api.br";
 
     /// <summary>API key (<c>pg_live_...</c> ou <c>pg_test_...</c>). Sem ela, o SDK lê <c>PINGA_API_KEY</c> do ambiente.</summary>
+    /// <remarks>Nunca serializada: <see cref="JsonIgnoreAttribute"/>.</remarks>
+    [JsonIgnore]
     public string? ApiKey { get; set; }
 
     /// <summary>Padrão <c>https://api.pinga.api.br</c>, ou <c>PINGA_BASE_URL</c> do ambiente.</summary>

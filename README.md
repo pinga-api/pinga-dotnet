@@ -272,7 +272,7 @@ modelos de resposta guardam o que ainda não declaram em `AdditionalProperties`.
 
 ## Segurança
 
-Veja a [postura de segurança e pós-quântica da Pinga](https://docs.pinga.api.br/docs).
+Veja a [postura pós-quântica da Pinga](https://docs.pinga.api.br/seguranca-pos-quantica).
 
 ## Desenvolvimento
 
@@ -308,8 +308,10 @@ publicado em `https://docs.pinga.api.br/openapi-public.json`.
 
 ### Publicação
 
-O workflow `release` publica no NuGet quando um release `v<versão>` é publicado no GitHub, por
-Trusted Publishing (OIDC): não há chave de API de longa duração no repositório.
+O workflow `release` publica no NuGet quando um release `v<versão>` é publicado no GitHub, no
+environment `nuget` (com aprovação). O desenho é Trusted Publishing (OIDC), sem chave de API de longa
+duração no repositório. **Pendente:** o pacote ainda não existe em nuget.org e a política de Trusted
+Publishing precisa ser configurada antes do primeiro release.
 
 ## Licença
 
