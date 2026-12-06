@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build src/Pinga/Pinga.csproj -c Release
+      - name: Testes unitários
+        run: dotnet test tests/Pinga.Tests -c Release
+      - name: Gate de cobertura SDK × contrato (contrato vendorizado)
+        run: dotnet run --project tools/Pinga.CoverageGate -c Release
+      - name: Smoke compila (roda só com PINGA_SMOKE_BASE_URL)
+        run: dotnet test tests/Pinga.SmokeTests -c Release
+      - name: Pacote instala e o primeiro envio do README compila
+        run: scripts/verify-package.sh
