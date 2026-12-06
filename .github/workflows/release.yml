@@ -1,24 +1,52 @@
+# Publica no NuGet quando um release `v<versão>` é publicado no GitHub. Não há disparo manual: só
+# uma tag de release publica, e o job roda no environment `nuget`, que deve exigir aprovação.
+#
+# PENDENTE: Trusted Publishing (OIDC) ainda não está verificado. O pacote Pinga não existe em
+# nuget.org e a política de Trusted Publishing (este repositório + este arquivo de workflow) e a
+# variável NUGET_USER do environment `nuget` precisam ser configuradas antes do primeiro release.
+# Desenho pretendido: NuGet/login troca o token OIDC do Actions por uma chave temporária, sem chave
+# de API de longa duração no repositório. Renomear este arquivo quebra a política depois de criada.
 name: release
 
 on:
-  workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
-  id-token: write # Trusted Publishing do NuGet (OIDC)
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing do NuGet (OIDC), só neste job
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 8.0.x
+      - name: Tag de release e .csproj concordam
+        run: |
+          case "${GITHUB_REF}" in
+            refs/tags/v*) ;;
+            *) echo "Publicação só a partir de tag v<versão> (ref: ${GITHUB_REF})" >&2; exit 1 ;;
+          esac
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Pinga/Pinga.csproj)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} não corresponde ao Pinga.csproj (${version})" >&2
+            exit 1
+          fi
+      - run: dotnet test tests/Pinga.Tests -c Release
+      - run: dotnet run --project tools/Pinga.CoverageGate -c Release
       - run: dotnet pack src/Pinga/Pinga.csproj -c Release -o out
       - name: NuGet login (OIDC → chave temporária)
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
         id: login
         with:
           user: ${{ vars.NUGET_USER }}
-      - run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Publica no NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "out/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
