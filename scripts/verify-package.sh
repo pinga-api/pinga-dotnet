@@ -27,7 +27,7 @@ cat > "$work/app/app.csproj" <<CSPROJ
 CSPROJ
 (cd "$work/app" && dotnet add package Pinga --version "$version" --source "$work/feed" >/dev/null)
 
-# O bloco ```csharp marcado com <!-- primeiro-envio --> no README, sem alteração.
+# O primeiro bloco ```csharp marcado com <!-- primeiro-envio --> no README, sem alteração.
 awk '/<!-- primeiro-envio -->/{flag=1; next} flag && /^```csharp/{inblock=1; next} inblock && /^```/{exit} inblock{print}' "$root/README.md" > "$work/app/Program.cs"
 if [ ! -s "$work/app/Program.cs" ]; then
   echo "Exemplo de primeiro envio não encontrado no README" >&2

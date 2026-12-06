@@ -22,12 +22,18 @@ verificado e de um template publicado. O [início rápido](https://docs.pinga.ap
 cobre os três passos.
 
 ```bash
-export PINGA_API_KEY="pg_live_..."
+export PINGA_API_KEY="<cole-sua-chave-aqui>"   # troque pela chave real (pg_live_... ou pg_test_...)
 ```
 
 <!-- primeiro-envio -->
 ```csharp
 using Pinga;
+
+if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PINGA_API_KEY")))
+{
+    Console.Error.WriteLine("Defina PINGA_API_KEY com a sua chave (painel → Configurações → API keys).");
+    return;
+}
 
 var pinga = new PingaClient(); // lê PINGA_API_KEY do ambiente
 var pedidoId = 8412;
@@ -47,8 +53,9 @@ Console.WriteLine($"Entrega {resposta.DeliveryId}: {resposta.Status}");
 
 O envio é assíncrono: a resposta (`202`) diz que a Pinga aceitou o trabalho, não que o email chegou.
 
-Envio com HTML direto, sem template:
+Envio com HTML direto, sem template (continua no mesmo programa, reaproveita `pinga`):
 
+<!-- primeiro-envio -->
 ```csharp
 await pinga.Emails.SendAsync(new SendEmailRequest
 {
@@ -204,7 +211,7 @@ public class PingaWebhookController(IConfiguration config) : ControllerBase
 ```csharp
 var pinga = new PingaClient(new PingaOptions
 {
-    ApiKey = "pg_live_...",                 // padrão: PINGA_API_KEY
+    ApiKey = Environment.GetEnvironmentVariable("PINGA_API_KEY"), // padrão: PINGA_API_KEY
     BaseUrl = "https://api.pinga.api.br",   // padrão; ou PINGA_BASE_URL
     MaxRetries = 2,                         // retentativas automáticas por chamada
     Timeout = TimeSpan.FromSeconds(30),     // por tentativa
