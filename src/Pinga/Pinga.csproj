@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <PackageId>Pinga</PackageId>
     <!-- Mantida em sincronia com PingaClient.Version por VersionTests. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Pinga</Authors>
     <Description>SDK oficial do Pinga — API de email transacional (pinga.api.br).</Description>
     <PackageTags>pinga;email;transactional-email;api;sdk</PackageTags>
