@@ -121,7 +121,7 @@ internal sealed partial class HttpCore
             {
                 response = await SendWithTimeoutAsync(request, timeout, cancellationToken).ConfigureAwait(false);
             }
-            catch (PingaException ex) when (ex.Type != SdkErrorType.Aborted && canRetry)
+            catch (PingaException) when (canRetry)
             {
                 await WaitAsync(Backoff(attempt), cancellationToken).ConfigureAwait(false);
                 continue;
@@ -180,7 +180,10 @@ internal sealed partial class HttpCore
 
     private async Task<HttpResponseMessage> SendWithTimeoutAsync(HttpRequestMessage request, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested) throw Aborted(null);
+        // Cancelamento pedido pelo chamador segue a convenção do .NET: OperationCanceledException
+        // com o token dele, para `catch (OperationCanceledException)` de BackgroundService e filas
+        // reconhecer o desligamento. Só o timeout do próprio SDK vira PingaException.
+        cancellationToken.ThrowIfCancellationRequested();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (timeout != System.Threading.Timeout.InfiniteTimeSpan) cts.CancelAfter(timeout);
         try
@@ -192,7 +195,7 @@ internal sealed partial class HttpCore
         }
         catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
         {
-            throw Aborted(ex);
+            throw Cancelled(ex, cancellationToken);
         }
         catch (OperationCanceledException ex)
         {
@@ -212,11 +215,12 @@ internal sealed partial class HttpCore
         }
         catch (OperationCanceledException ex)
         {
-            throw Aborted(ex);
+            throw Cancelled(ex, cancellationToken);
         }
     }
 
-    private static PingaException Aborted(Exception? inner) => new(0, SdkErrorType.Aborted, "Requisição abortada", innerException: inner);
+    private static OperationCanceledException Cancelled(Exception inner, CancellationToken cancellationToken) =>
+        new("Requisição cancelada pelo chamador.", inner, cancellationToken);
 
     internal static bool ShouldRetry(PingaException error)
     {

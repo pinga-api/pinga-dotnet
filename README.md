@@ -25,6 +25,10 @@ cobre os três passos.
 export PINGA_API_KEY="<cole-sua-chave-aqui>"   # troque pela chave real (pg_live_... ou pg_test_...)
 ```
 
+O cliente confere o formato da chave já no construtor e lança `ArgumentException` se ela não for
+`pg_live_` ou `pg_test_` seguido de pelo menos 8 caracteres. Os detalhes estão em
+[Configuração](#configuração).
+
 <!-- primeiro-envio -->
 ```csharp
 using Pinga;
@@ -240,6 +244,17 @@ var pinga = new PingaClient(new PingaOptions
 });
 ```
 
+O construtor valida a API key e falha na hora, antes de qualquer chamada:
+
+- sem chave (nem em `ApiKey` nem em `PINGA_API_KEY`): `InvalidOperationException`;
+- chave fora do formato `pg_live_<segredo>` ou `pg_test_<segredo>`, em que o segredo tem **8
+  caracteres ou mais** entre `A-Z`, `a-z`, `0-9`, `_` e `-`, sem espaço nem quebra de linha:
+  `ArgumentException`. A expressão exata é `^pg_(live|test)_[A-Za-z0-9_-]{8,}$`.
+
+Em teste unitário, use um valor que passe nessa regra (`pg_test_chaveteste`); `pg_test` sozinho é
+recusado. A chave nunca é conferida contra a API no construtor: o formato certo não garante que ela
+existe.
+
 Toda chamada aceita um `RequestOptions` (ou a subclasse do método, como `SendEmailOptions`):
 `IdempotencyKey`, `MaxRetries`, `Timeout` e `Headers`.
 
@@ -290,7 +305,33 @@ catch (PingaException e) when (e.Type == "https://pinga.api.br/errors/validation
 ```
 
 Erros que nascem no SDK, sem resposta da API, têm `Status` `0` e `Type` em `SdkErrorType`:
-`connection_error`, `timeout`, `aborted` (o `CancellationToken` foi cancelado) e `invalid_response`.
+`connection_error`, `timeout` (a tentativa passou do `Timeout` configurado) e `invalid_response`.
+
+### Cancelamento
+
+Cancelar o `CancellationToken` que você passou lança **`OperationCanceledException`** (com o seu
+token em `CancellationToken`), não `PingaException`, como em qualquer API do .NET. Assim o
+desligamento de um `BackgroundService` ou de uma fila não é confundido com falha de envio:
+
+```csharp
+try
+{
+    await pinga.Emails.SendAsync(request, cancellationToken: stoppingToken);
+}
+catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+{
+    // desligando: não é erro, a mensagem volta para a fila
+}
+catch (PingaException e)
+{
+    // falha da chamada: API, rede ou timeout do SDK
+}
+```
+
+O timeout do próprio SDK (`PingaOptions.Timeout` ou `RequestOptions.Timeout`) continua sendo
+`PingaException` com `Type == SdkErrorType.Timeout`, porque nesse caso ninguém cancelou nada. Até a
+0.2.x o cancelamento também virava `PingaException` (`Type == "aborted"`); a constante
+`SdkErrorType.Aborted` continua existindo, mas não é mais emitida.
 
 A API key nunca aparece em mensagem de erro nem em `ToString()` das opções e do cliente.
 
@@ -337,10 +378,10 @@ publicado em `https://docs.pinga.api.br/openapi-public.json`.
 
 ### Publicação
 
-O workflow `release` publica no NuGet quando um release `v<versão>` é publicado no GitHub, no
-environment `nuget` (com aprovação). O desenho é Trusted Publishing (OIDC), sem chave de API de longa
-duração no repositório. **Pendente:** o pacote ainda não existe em nuget.org e a política de Trusted
-Publishing precisa ser configurada antes do primeiro release.
+O workflow `release` publica no NuGet ([nuget.org/packages/Pinga](https://www.nuget.org/packages/Pinga))
+quando um release `v<versão>` é publicado no GitHub, no environment `nuget` (com aprovação), por
+Trusted Publishing (OIDC), sem chave de API de longa duração no repositório. A tag precisa bater com
+o `<Version>` do `Pinga.csproj`.
 
 ## Licença
 
