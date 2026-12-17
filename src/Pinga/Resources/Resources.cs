@@ -24,6 +24,18 @@ public sealed class EmailsResource : Resource
     /// </summary>
     public Task<SendEmailResponse> SendAsync(SendEmailRequest request, SendEmailOptions? options = null, CancellationToken cancellationToken = default) =>
         Http.RequestAsync<SendEmailResponse>("sendEmail", new CallArgs { Body = request, Query = new { test = options?.Test }, Options = options }, cancellationToken);
+
+    /// <summary>
+    /// Confere se um endereço pode receber email, com as mesmas regras que o envio aplica. Não grava nada e não
+    /// envia nada: serve para validar o email no cadastro, antes do primeiro envio.
+    /// </summary>
+    /// <remarks>
+    /// Endereço recusável não é erro: a resposta é 200 com <c>Result</c> <c>undeliverable</c> e o motivo em
+    /// <c>Reason</c>. <see cref="PingaException"/> fica para a requisição malformada (422, ex.: email vazio) e para
+    /// as falhas comuns (401, 403, 429). A resposta não revela se o endereço está suprimido.
+    /// </remarks>
+    public Task<EmailValidation> ValidateAsync(string email, RequestOptions? options = null, CancellationToken cancellationToken = default) =>
+        Http.RequestAsync<EmailValidation>("validateEmail", new CallArgs { Body = new ValidateEmailRequest { Email = email }, Options = options }, cancellationToken);
 }
 
 /// <summary>Tipos de notificação: um evento do seu produto (ex.: "Cliente resgatou brinde") ligado a um template.</summary>

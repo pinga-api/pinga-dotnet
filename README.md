@@ -67,6 +67,28 @@ await pinga.Emails.SendAsync(new SendEmailRequest
 });
 ```
 
+## Validar o email no cadastro
+
+`ValidateAsync` aplica ao endereço as mesmas regras do envio, sem gravar nem enviar nada. Use no
+formulário de cadastro para pegar erro de digitação antes do primeiro email:
+
+```csharp
+var validacao = await pinga.Emails.ValidateAsync("ana@gmial.com");
+
+if (validacao.Result == EmailValidationResult.Undeliverable)
+{
+    // validacao.Reason: invalid_syntax, likely_typo ou undeliverable_domain
+    var dica = validacao.Suggestion is null ? "" : $" Você quis dizer {validacao.Suggestion}?";
+    return Results.ValidationProblem(new Dictionary<string, string[]> { ["email"] = [$"Este email não recebe mensagens.{dica}"] });
+}
+// deliverable ou unknown: siga com o cadastro
+```
+
+Endereço recusável é uma resposta normal (`200`), não exceção: `PingaException` fica para a
+requisição malformada (`422`, como email vazio) e para as falhas comuns (`401`, `403`, `429`).
+`Result` e `Reason` são strings, então um valor novo da API não quebra o seu código. A validação
+não revela se o endereço está na sua lista de supressão.
+
 ## Injeção de dependência (ASP.NET Core)
 
 ```csharp
@@ -91,7 +113,7 @@ reaproveite.
 
 | Recurso | Métodos |
 |---|---|
-| `pinga.Emails` | `SendAsync` |
+| `pinga.Emails` | `SendAsync`, `ValidateAsync` |
 | `pinga.Notifications` | `CreateAsync`, `List`, `GetAsync`, `UpdateAsync`, `DeleteAsync`, `TriggerAsync` |
 | `pinga.Templates` | `CreateAsync`, `List`, `GetAsync`, `GetBySlugAsync`, `UpdateAsync`, `DeleteAsync`, `DeletionPreflightAsync`, `ListVersions`, `PublishAsync`, `DiscardDraftAsync`, `ArchiveAsync`, `UnarchiveAsync`, `PreviewAsync`, `DiffVersionAsync`, `RestoreVersionAsync`, `ExportAsync`, `ExportVersionAsync`, `ImportAsync` |
 | `pinga.Deliveries` | `List`, `GetAsync`, `ResendAsync`, `ListWebhookAttempts` |

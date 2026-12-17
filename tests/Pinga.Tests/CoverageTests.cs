@@ -35,8 +35,8 @@ public class CoverageTests
     {
         var report = Coverage.Check(Contract(), Registry(), Used(), Scope);
         Assert.Empty(report.Failures);
-        Assert.Equal(42, report.InScope);
-        Assert.Equal(42, report.Covered);
+        Assert.Equal(43, report.InScope);
+        Assert.Equal(43, report.Covered);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class CoverageTests
             ],
         };
         var report = Coverage.Check(Contract(), registry, used, config);
-        Assert.Equal(41, report.Covered);
+        Assert.Equal(42, report.Covered);
         Assert.DoesNotContain(report.Failures, f => f.StartsWith("testWebhook"));
         Assert.Contains("sendEmail: excluída, mas o SDK já a cobre. Remova a exclusão.", report.Failures);
         Assert.Contains("naoExiste: exclusão sem motivo.", report.Failures);
