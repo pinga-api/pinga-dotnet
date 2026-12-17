@@ -13,7 +13,11 @@ public static class SdkErrorType
     public const string Connection = "connection_error";
     /// <summary>A tentativa passou do timeout.</summary>
     public const string Timeout = "timeout";
-    /// <summary>O <see cref="CancellationToken"/> da chamada foi cancelado.</summary>
+    /// <summary>
+    /// Não é mais emitido desde a 0.3.0: cancelar o <see cref="CancellationToken"/> da chamada
+    /// lança <see cref="OperationCanceledException"/>, como no resto do .NET. A constante fica
+    /// para não quebrar quem a referencia.
+    /// </summary>
     public const string Aborted = "aborted";
     /// <summary>Resposta 2xx com corpo que não é JSON válido.</summary>
     public const string InvalidResponse = "invalid_response";

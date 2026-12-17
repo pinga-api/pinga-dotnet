@@ -249,7 +249,7 @@ public class CoreTests
     }
 
     [Fact]
-    public async Task Cancelamento_vira_aborted_e_nao_retenta()
+    public async Task Cancelamento_do_chamador_lanca_OperationCanceledException_e_nao_retenta()
     {
         var (pinga, handler, _) = TestClient.Create();
         using var cts = new CancellationTokenSource();
@@ -259,8 +259,32 @@ public class CoreTests
             await Task.Delay(TimeSpan.FromSeconds(10), ct);
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
-        var error = await Assert.ThrowsAsync<PingaException>(() => pinga.Deliveries.GetAsync("d1", cancellationToken: cts.Token));
-        Assert.Equal(SdkErrorType.Aborted, error.Type);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pinga.Deliveries.GetAsync("d1", cancellationToken: cts.Token));
+        Assert.Equal(cts.Token, error.CancellationToken);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task Token_ja_cancelado_lanca_OperationCanceledException_sem_requisicao()
+    {
+        var (pinga, handler, _) = TestClient.Create();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pinga.Deliveries.GetAsync("d1", cancellationToken: cts.Token));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task Cancelamento_durante_a_espera_do_retry_lanca_OperationCanceledException()
+    {
+        var (pinga, handler, _) = TestClient.Create();
+        using var cts = new CancellationTokenSource();
+        handler.Enqueue((_, _) =>
+        {
+            cts.Cancel();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pinga.Deliveries.GetAsync("d1", cancellationToken: cts.Token));
         Assert.Single(handler.Requests);
     }
 

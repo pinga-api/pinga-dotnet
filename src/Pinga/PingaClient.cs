@@ -16,7 +16,7 @@ namespace Pinga;
 public sealed class PingaClient
 {
     /// <summary>Versão do SDK. Mantida em sincronia com o .csproj por um teste.</summary>
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
 
     /// <summary><c>User-Agent</c> enviado em toda requisição.</summary>
     public static readonly string UserAgent = $"pinga-dotnet/{Version} (.NET {Environment.Version})";
