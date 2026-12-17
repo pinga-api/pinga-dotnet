@@ -10,6 +10,7 @@ public class ResourceTests
     public static TheoryData<string, string, string, bool> Calls() => new()
     {
         { "Emails.SendAsync", "POST", "/v1/emails", true },
+        { "Emails.ValidateAsync", "POST", "/v1/emails/validate", false },
         { "Notifications.CreateAsync", "POST", "/v1/notifications", true },
         { "Notifications.List", "GET", "/v1/notifications", false },
         { "Notifications.GetAsync", "GET", "/v1/notifications/slug1", false },
@@ -56,6 +57,7 @@ public class ResourceTests
     private static Task Invoke(PingaClient p, string name) => name switch
     {
         "Emails.SendAsync" => p.Emails.SendAsync(new SendEmailRequest()),
+        "Emails.ValidateAsync" => p.Emails.ValidateAsync("ana@exemplo.com.br"),
         "Notifications.CreateAsync" => p.Notifications.CreateAsync(new CreateNotificationTypeRequest()),
         "Notifications.List" => p.Notifications.List().GetPageAsync(),
         "Notifications.GetAsync" => p.Notifications.GetAsync("slug1"),
@@ -116,7 +118,7 @@ public class ResourceTests
     }
 
     [Fact]
-    public void A_tabela_cobre_as_42_operacoes() => Assert.Equal(Operations.All.Count, Calls().Count);
+    public void A_tabela_cobre_as_43_operacoes() => Assert.Equal(Operations.All.Count, Calls().Count);
 
     [Fact]
     public async Task Opcoes_que_viram_query()

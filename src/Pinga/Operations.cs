@@ -24,6 +24,7 @@ internal static class Operations
     {
         // Envio
         ["sendEmail"] = new("POST", "/v1/emails", true),
+        ["validateEmail"] = new("POST", "/v1/emails/validate", false),
 
         // Tipos de notificação
         ["createNotificationType"] = new("POST", "/v1/notifications", true),
